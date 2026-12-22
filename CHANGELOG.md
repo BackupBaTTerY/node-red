@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — Unreleased
+## 0.4.0 — 2026-12-22
 
 - Add Great Britain (GB, beta) to **EPF summary** and **EPF prices**, with GBP as its market currency and as a currency option.
 - Add the **EPF tariff** node for your own contract price: percentage and fixed markups, levies, VAT and time-of-use grid fees. Works with **EPF planner** and the price rules of **EPF signal**.
