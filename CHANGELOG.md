@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — Unreleased
+
+- Add Great Britain (GB, beta) to **EPF summary** and **EPF prices**, with GBP as its market currency and as a currency option.
+- Plan British blocks and weekends in `Europe/London` time, including clock changes.
+- Document the GB limits: hourly wholesale data in GBP/kWh, no exact half-hourly tariff prices and no household-price estimate.
+
 ## 0.3.0 — 2026-09-28
 
 - Add the two-output **EPF planner** node for locked N-of-X cheapest-hour plans.

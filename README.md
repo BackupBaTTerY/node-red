@@ -6,15 +6,6 @@ Published day-ahead prices are used where available. Forecast values extend the 
 
 ## What is included
 
-### Great Britain (GB, beta)
-
-Select **GB** and **Market default** (GBP), or choose GBP explicitly. API values
-are in `GBP/kWh`: `0.10` means 10 p/kWh, not 0.10 p/kWh. The source is hourly
-wholesale data, not your exact half-hourly Agile bill. Quarter-hour output only
-repeats hourly values; it does not create measured half-hour prices. There is no
-GB household-price estimate, and quality measurements need an archived sample
-before they become available. Missing quality is not a zero error.
-
 | Node | Purpose |
 | --- | --- |
 | **EPF summary** | Current price and CO2, cheapest/greenest/combined windows, quality measurements and access diagnostics |
@@ -234,9 +225,18 @@ Network errors, timeouts, invalid settings, incomplete signal input and non-succ
 
 ## Supported markets
 
-AT, BE, BG, CH, CZ, DE, DK1, DK2, ES, FI, FR, GR, NL, NO1–NO5, PL, PT, RO, SE1–SE4, SK and the seven Italian zones ITN, IT_CNOR, IT_CSUD, IT_SUD, IT_CALA, IT_SICI and IT_SARD.
+AT, BE, BG, CH, CZ, DE, DK1, DK2, ES, FI, FR, GB (beta), GR, NL, NO1–NO5, PL, PT, RO, SE1–SE4, SK and the seven Italian zones ITN, IT_CNOR, IT_CSUD, IT_SUD, IT_CALA, IT_SICI and IT_SARD.
 
 Household-price estimates are only available in supported retail markets. Some markets do not currently provide CO2 data; a signal that needs missing data fails explicitly instead of returning a guessed `false` value.
+
+### Great Britain (GB, beta)
+
+Select **GB** and **Market default** (GBP), or choose GBP explicitly. API values
+are in `GBP/kWh`: `0.10` means 10 p/kWh, not 0.10 p/kWh. The source is hourly
+wholesale data, not your exact half-hourly Agile bill. Quarter-hour output only
+repeats hourly values; it does not create measured half-hour prices. There is no
+GB household-price estimate, and quality measurements need an archived sample
+before they become available. Missing quality is not a zero error.
 
 ## Development
 
