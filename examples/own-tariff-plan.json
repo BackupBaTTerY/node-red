@@ -1,0 +1,152 @@
+[
+  {
+    "id": "epf_tariff_tab",
+    "type": "tab",
+    "label": "EPF own tariff plan",
+    "disabled": false,
+    "info": "Example values only: replace the charges in EPF tariff with those from your own contract (net, ct/kWh)."
+  },
+  {
+    "id": "epf_tariff_connection",
+    "type": "energypriceforecast-config",
+    "name": "Energy Price Forecast EU",
+    "baseUrl": "https://api.energypriceforecast.eu"
+  },
+  {
+    "id": "epf_tariff_inject",
+    "type": "inject",
+    "z": "epf_tariff_tab",
+    "name": "Every 15 minutes",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "900",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 100,
+    "wires": [
+      [
+        "epf_tariff_prices"
+      ]
+    ]
+  },
+  {
+    "id": "epf_tariff_prices",
+    "type": "energypriceforecast-prices",
+    "z": "epf_tariff_tab",
+    "name": "DE · next 48 hours",
+    "connection": "epf_tariff_connection",
+    "market": "DE",
+    "hours": 48,
+    "mode": "mixed",
+    "resolution": "15m",
+    "currency": "auto",
+    "priceMode": "base",
+    "postalCode": "",
+    "x": 390,
+    "y": 100,
+    "wires": [
+      [
+        "epf_tariff_tariff"
+      ]
+    ]
+  },
+  {
+    "id": "epf_tariff_tariff",
+    "type": "energypriceforecast-tariff",
+    "z": "epf_tariff_tab",
+    "name": "Example tariff · enter your own",
+    "markupPercent": 0,
+    "supplierMarkup": 2,
+    "levies": 6.5,
+    "gridFee": 8,
+    "gridPeriods": [
+      {
+        "days": "all",
+        "from": "17:00",
+        "to": "21:00",
+        "gridFee": 12
+      },
+      {
+        "days": "all",
+        "from": "00:00",
+        "to": "06:00",
+        "gridFee": 3
+      }
+    ],
+    "vatPercent": 19,
+    "timeZone": "auto",
+    "x": 650,
+    "y": 100,
+    "wires": [
+      [
+        "epf_tariff_planner"
+      ]
+    ]
+  },
+  {
+    "id": "epf_tariff_planner",
+    "type": "energypriceforecast-planner",
+    "z": "epf_tariff_tab",
+    "name": "4 cheapest of every 24 h",
+    "planType": "repeating",
+    "selectedHours": 4,
+    "blockHours": 24,
+    "startDay": 1,
+    "startHour": 0,
+    "timeZone": "auto",
+    "emitMode": "every",
+    "emitInitial": false,
+    "x": 900,
+    "y": 100,
+    "wires": [
+      [
+        "epf_tariff_on"
+      ],
+      [
+        "epf_tariff_off"
+      ]
+    ]
+  },
+  {
+    "id": "epf_tariff_on",
+    "type": "debug",
+    "z": "epf_tariff_tab",
+    "name": "ACTIVE · allow consumer",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "energypriceforecast.plan",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1180,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "epf_tariff_off",
+    "type": "debug",
+    "z": "epf_tariff_tab",
+    "name": "INACTIVE · block consumer",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "energypriceforecast.plan",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1180,
+    "y": 130,
+    "wires": []
+  }
+]

@@ -154,3 +154,42 @@ test('planner node keeps the first complete plan locked across later updates', a
     assert.equal(secondMessage.energypriceforecast.plan.active, true);
     assert.equal(secondMessage.energypriceforecast.plan.hours[0].averageValue, 0.05);
 });
+
+test('planner node starts mid-block, then uses the refreshed plan for the next block and locks it', async () => {
+    const start = Date.parse('2026-09-28T00:00:00Z');
+    const hour = 3_600_000;
+    const series = (fromHour, prices) => prices.map((value, index) => ({
+        start: new Date(start + (fromHour + index) * hour).toISOString(),
+        end: new Date(start + (fromHour + index + 1) * hour).toISOString(),
+        value,
+        source: 'forecast',
+    }));
+    await load(plannerNode, [
+        {
+            id: 'planner', type: 'energypriceforecast-planner', planType: 'repeating',
+            selectedHours: 1, blockHours: 4, startDay: 1, startHour: 0,
+            timeZone: 'UTC', emitMode: 'every', wires: [['out'], ['out']],
+        },
+        { id: 'out', type: 'helper' },
+    ]);
+    const run = async (atHour, entries) => {
+        Date.now = () => start + atHour * hour;
+        const received = waitForInput(helper.getNode('out'));
+        helper.getNode('planner').receive({ payload: { country: 'DE', entries } });
+        return (await received).energypriceforecast.plan;
+    };
+
+    const partial = await run(2.5, series(2, [0.3, 0.1, 0.1, 0.2, 0.3, 0.4]));
+    assert.equal(partial.partial, true);
+    assert.equal(partial.plannedFrom, '2026-09-28T02:00:00.000Z');
+    assert.equal(partial.nextStart, '2026-09-28T03:00:00.000Z');
+
+    // The next block is refreshed while the running plan stays locked.
+    const locked = await run(2.75, series(2, [0.1, 0.9, 0.4, 0.3, 0.1, 0.2]));
+    assert.equal(locked.nextStart, '2026-09-28T03:00:00.000Z');
+
+    // The first poll of the next block comes late and its first hour is missing from the series.
+    const next = await run(5.5, series(5, [0.01, 0.5, 0.5]));
+    assert.equal(next.partial, false);
+    assert.deepEqual(next.hours.map((item) => item.start), ['2026-09-28T06:00:00.000Z']);
+});

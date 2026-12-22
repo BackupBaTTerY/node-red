@@ -1,0 +1,119 @@
+<script type="text/javascript">
+    (function () {
+        const optionalNumber = function (value) {
+            return value === '' || value === undefined || value === null || Number.isFinite(Number(value));
+        };
+        const quarterHour = /^([01]\d|2[0-3]):(00|15|30|45)$/;
+        const validPeriods = function (periods) {
+            return !periods || Array.isArray(periods) && periods.every(function (period) {
+                return quarterHour.test(period.from) && quarterHour.test(period.to)
+                    && period.gridFee !== '' && Number.isFinite(Number(period.gridFee));
+            });
+        };
+
+        RED.nodes.registerType('energypriceforecast-tariff', {
+            category: 'Energy Price Forecast',
+            color: '#8fb9d0',
+            defaults: {
+                name: { value: '' },
+                markupPercent: { value: 0, validate: optionalNumber },
+                supplierMarkup: { value: 0, validate: optionalNumber },
+                levies: { value: 0, validate: optionalNumber },
+                gridFee: { value: 0, validate: optionalNumber },
+                gridPeriods: { value: [], validate: validPeriods },
+                vatPercent: { value: 0, validate: optionalNumber },
+                timeZone: { value: 'auto', required: true },
+            },
+            inputs: 1,
+            outputs: 1,
+            icon: 'font-awesome/fa-calculator',
+            align: 'left',
+            label: function () {
+                return this.name || 'EPF tariff';
+            },
+            paletteLabel: 'EPF tariff',
+            oneditprepare: function () {
+                $('#node-input-gridPeriods-container').css({ 'min-height': '120px', height: '190px' }).editableList({
+                    removable: true,
+                    sortable: true,
+                    addItem: function (container, index, data) {
+                        const period = $.extend({ days: 'all', from: '17:00', to: '21:00', gridFee: '' }, data);
+                        const row = $('<div/>', { style: 'display:flex; gap:6px; align-items:center;' }).appendTo(container);
+                        const days = $('<select/>', { class: 'epf-period-days', style: 'width:110px;', 'aria-label': 'Days' }).appendTo(row);
+                        [['all', 'Every day'], ['weekdays', 'Mon–Fri'], ['weekend', 'Sat–Sun']].forEach(function (option) {
+                            $('<option/>', { value: option[0], text: option[1] }).appendTo(days);
+                        });
+                        days.val(period.days);
+                        $('<input/>', { type: 'text', class: 'epf-period-from', style: 'width:62px;', placeholder: '17:00', 'aria-label': 'From' }).val(period.from).appendTo(row);
+                        $('<span/>').text('to').appendTo(row);
+                        $('<input/>', { type: 'text', class: 'epf-period-to', style: 'width:62px;', placeholder: '21:00', 'aria-label': 'To' }).val(period.to).appendTo(row);
+                        $('<input/>', { type: 'number', step: 'any', class: 'epf-period-fee', style: 'width:80px;', placeholder: 'fee', 'aria-label': 'Grid fee' }).val(period.gridFee).appendTo(row);
+                        $('<span/>').text('ct').appendTo(row);
+                    },
+                });
+                (this.gridPeriods || []).forEach(function (period) {
+                    $('#node-input-gridPeriods-container').editableList('addItem', period);
+                });
+            },
+            oneditsave: function () {
+                const periods = [];
+                $('#node-input-gridPeriods-container').editableList('items').each(function () {
+                    periods.push({
+                        days: this.find('.epf-period-days').val(),
+                        from: this.find('.epf-period-from').val().trim(),
+                        to: this.find('.epf-period-to').val().trim(),
+                        gridFee: this.find('.epf-period-fee').val(),
+                    });
+                });
+                this.gridPeriods = periods;
+            },
+        });
+    }());
+</script>
+
+<script type="text/html" data-template-name="energypriceforecast-tariff">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Optional">
+    </div>
+    <div class="form-tips" style="margin-bottom:12px;">Enter net amounts in hundredths of the currency per kWh: ct, p, øre.</div>
+    <div class="form-row">
+        <label for="node-input-markupPercent"><i class="fa fa-percent"></i> Markup</label>
+        <input type="number" id="node-input-markupPercent" step="any" style="width:90px;"> % of the market price
+    </div>
+    <div class="form-row">
+        <label for="node-input-supplierMarkup"><i class="fa fa-plus"></i> Supplier</label>
+        <input type="number" id="node-input-supplierMarkup" step="any" style="width:90px;"> ct/kWh
+    </div>
+    <div class="form-row">
+        <label for="node-input-levies"><i class="fa fa-university"></i> Levies, taxes</label>
+        <input type="number" id="node-input-levies" step="any" style="width:90px;"> ct/kWh, without VAT
+    </div>
+    <div class="form-row">
+        <label for="node-input-gridFee"><i class="fa fa-plug"></i> Grid fee</label>
+        <input type="number" id="node-input-gridFee" step="any" style="width:90px;"> ct/kWh, standard
+    </div>
+    <div class="form-row">
+        <label style="width:100%;"><i class="fa fa-clock-o"></i> Different grid fee at these times</label>
+        <ol id="node-input-gridPeriods-container"></ol>
+    </div>
+    <div class="form-row">
+        <label for="node-input-vatPercent"><i class="fa fa-percent"></i> VAT</label>
+        <input type="number" id="node-input-vatPercent" min="0" max="100" step="any" style="width:90px;"> %
+    </div>
+    <div class="form-row">
+        <label for="node-input-timeZone"><i class="fa fa-globe"></i> Time zone</label>
+        <input type="text" id="node-input-timeZone" placeholder="auto or Europe/Berlin">
+    </div>
+</script>
+
+<script type="text/html" data-help-name="energypriceforecast-tariff">
+    <p>Turns the market prices from <b>EPF prices</b> into your own contract price. Connect the output to <b>EPF planner</b>, or to <b>EPF signal</b> for price thresholds.</p>
+    <p><code>(market price × (1 + markup %) + supplier + levies + grid fee) × (1 + VAT %)</code></p>
+    <p>Enter charges as net amounts in hundredths of the currency per kWh (ct, p, øre). The output keeps the unit of the series, for example EUR/kWh. Monthly base fees are not included.</p>
+    <h3>Time-of-use grid fees</h3>
+    <p>A period replaces the standard grid fee. The first matching period wins. Times are local quarter hours such as <code>17:00</code>; an end at or before the start runs past midnight. Public holidays and seasonal fees are not handled automatically.</p>
+    <h3>Output</h3>
+    <p>Each entry in <code>msg.payload.entries</code> contains the final price in <code>value</code>, the original price in <code>market_value</code> and the fee used in <code>grid_fee</code>. <code>msg.energypriceforecast</code> provides <code>currentPrice</code>, <code>currentMarketPrice</code> and <code>currentGridFee</code>.</p>
+    <p>Household-price estimates already contain charges and raise an error for a Catch node.</p>
+</script>

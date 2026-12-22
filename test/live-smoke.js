@@ -10,7 +10,7 @@ async function main() {
         hours: 24,
         currency: 'SEK',
         priceMode: 'base',
-        userAgent: '@backupbattery/node-red-energypriceforecast-live-smoke/0.3.0',
+        userAgent: '@backupbattery/node-red-energypriceforecast-live-smoke/0.4.0',
     };
     const [summary, prices] = await Promise.all([
         fetchSummary({ ...common, windowHours: 4 }),
