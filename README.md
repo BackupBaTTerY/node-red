@@ -157,7 +157,9 @@ Two plan types are available:
 
 The node averages quarter-hour prices into real clock hours before ranking them. It uses the selected market's IANA time zone, so a block stays tied to local wall-clock time across daylight-saving changes.
 
-A plan is created only when the complete block is covered by the input price series. Once created, it is locked and later forecast updates cannot reshuffle a running schedule. The output includes:
+The next block is planned as soon as the input price series covers it completely, and that plan is kept up to date until the block starts. From then on it is locked, so later forecast updates cannot reshuffle a running schedule. A weekend plan is locked as soon as the complete weekend is covered.
+
+The API returns no past hours. If the planner starts in the middle of a block, it therefore selects the cheapest of the remaining fully covered hours and marks the plan with `partial: true`. `plannedFrom` is the first hour considered (usually the next full hour with quarter-hour prices), and the averages and saving cover only the remaining hours. The planner still selects up to N hours; it does not know whether the consumer already ran earlier in the block. The output includes:
 
 ```javascript
 msg.energypriceforecast.plan.active
@@ -168,9 +170,11 @@ msg.energypriceforecast.plan.averageValue
 msg.energypriceforecast.plan.windowAverageValue
 msg.energypriceforecast.plan.savingPercent
 msg.energypriceforecast.plan.settled
+msg.energypriceforecast.plan.partial
+msg.energypriceforecast.plan.plannedFrom
 ```
 
-Plans are stored in Node-RED context. Configure a persistent context store if locked plans must survive a Node-RED restart. If the current block is not fully covered, the planner emits an error for a `Catch` node instead of silently publishing a partial plan.
+Plans are stored in Node-RED context. Configure a persistent context store if locked plans must survive a Node-RED restart. If the prices do not reach the end of the current block, or no full hour is left in it, the planner emits an error for a `Catch` node.
 
 ## Currency and household prices
 

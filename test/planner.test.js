@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const {
     createPlan,
+    createRemainingPlan,
     findCheapestHours,
     fixedRepeatingWindow,
     planState,
@@ -131,4 +132,26 @@ test('saving percentage stays empty when the block average is zero or negative',
     assert.ok(plan);
     assert.equal(plan.windowAverageValue, 0);
     assert.equal(plan.savingPercent, null);
+});
+
+test('a running block is planned from the current or next covered hour and marked partial', () => {
+    const start = Date.parse('2026-09-28T00:00:00Z');
+    const hour = 3_600_000;
+    const window = { startMs: start, endMs: start + 4 * hour, key: new Date(start).toISOString() };
+    const now = start + 90 * 60_000;
+
+    const plan = createRemainingPlan(quarterHourEntries(start + hour, [0.30, 0.10, 0.20]), 1, window, now);
+    assert.equal(plan.partial, true);
+    assert.equal(plan.windowStart, '2026-09-28T00:00:00.000Z');
+    assert.equal(plan.plannedFrom, '2026-09-28T01:00:00.000Z');
+    assert.deepEqual(plan.hours.map((item) => item.start), ['2026-09-28T02:00:00.000Z']);
+    assert.ok(Math.abs(plan.windowAverageValue - 0.2) < 1e-12);
+
+    const forecastOnly = createRemainingPlan(quarterHourEntries(start + 2 * hour, [0.10, 0.20]), 3, window, now);
+    assert.equal(forecastOnly.plannedFrom, '2026-09-28T02:00:00.000Z');
+    assert.equal(forecastOnly.hours.length, 2);
+
+    assert.equal(createRemainingPlan(quarterHourEntries(start + hour, [0.30, 0.10]), 1, window, now), null);
+    assert.equal(createRemainingPlan(quarterHourEntries(start + 3 * hour, [0.10]), 1, window, now), null);
+    assert.equal(createRemainingPlan(quarterHourEntries(start, [1, 1, 1, 1]), 1, window, start - 1), null);
 });

@@ -2,6 +2,7 @@
 
 const {
     createPlan,
+    createRemainingPlan,
     fixedRepeatingWindow,
     planState,
     timeZoneForMarket,
@@ -39,35 +40,45 @@ module.exports = function registerPlannerNode(RED) {
                 const startDay = wholeNumber(config.startDay, planType === 'weekend' ? 6 : 1, 1, 7, 'Start day');
                 const startHour = wholeNumber(config.startHour, 0, 0, 23, 'Start hour');
                 const nowMs = Date.now();
-                let window;
+                let windowAt;
                 let planDescription;
                 if (planType === 'weekend') {
                     if (![5, 6].includes(startDay)) throw new Error('A weekend plan must start on Friday or Saturday.');
-                    window = weeklyWindow(timeZone, startDay, startHour, 1, 0, nowMs);
+                    windowAt = (timestampMs) => weeklyWindow(timeZone, startDay, startHour, 1, 0, timestampMs);
                     planDescription = `weekend from ${startDay === 5 ? 'Friday' : 'Saturday'} ${String(startHour).padStart(2, '0')}:00`;
                 } else {
                     const blockHours = wholeNumber(config.blockHours, 24, 2, 120, 'Block length');
                     if (selectedHours > blockHours) throw new Error('Selected hours must not exceed the repeating block length.');
-                    window = fixedRepeatingWindow(timeZone, startDay, startHour, blockHours, nowMs);
+                    windowAt = (timestampMs) => fixedRepeatingWindow(timeZone, startDay, startHour, blockHours, timestampMs);
                     planDescription = `${selectedHours} of ${blockHours} hours`;
                 }
 
-                const key = [planType, selectedHours, config.blockHours || '', startDay, startHour, timeZone, window.key].join('|');
+                const window = windowAt(nowMs);
+                const windowActive = window.startMs <= nowMs && nowMs < window.endMs;
+                const planKey = (target) => [planType, selectedHours, config.blockHours || '', startDay, startHour, timeZone, target.key].join('|');
+                const key = planKey(window);
                 let plans = node.context().get('plans');
                 if (!plans || typeof plans !== 'object' || Array.isArray(plans)) plans = {};
                 let plan = plans[key];
+                const updates = {};
                 if (!plan) {
-                    plan = createPlan(payload.entries, selectedHours, window);
-                    if (plan) {
-                        plans[key] = plan;
-                        plans = Object.fromEntries(Object.entries(plans).slice(-50));
-                        node.context().set('plans', plans);
-                    }
+                    plan = createPlan(payload.entries, selectedHours, window)
+                        || createRemainingPlan(payload.entries, selectedHours, window, nowMs);
+                    if (plan) updates[key] = plan;
+                }
+                if (windowActive) {
+                    // Keep the next block's plan current until that block starts and locks it.
+                    const nextWindow = windowAt(window.endMs);
+                    const nextPlan = createPlan(payload.entries, selectedHours, nextWindow);
+                    if (nextPlan) updates[planKey(nextWindow)] = nextPlan;
+                }
+                if (Object.keys(updates).length) {
+                    plans = Object.fromEntries(Object.entries({ ...plans, ...updates }).slice(-50));
+                    node.context().set('plans', plans);
                 }
 
-                const windowActive = window.startMs <= nowMs && nowMs < window.endMs;
                 if (!plan && windowActive) {
-                    throw new Error('The complete active planning block is not covered by the price series. Keep the previous safe state and increase the requested horizon if necessary.');
+                    throw new Error('The remaining active planning block is not covered by the price series. Keep the previous safe state and increase the requested horizon if necessary.');
                 }
 
                 const state = plan ? planState(plan, nowMs) : { active: false, activeUntil: null, nextStart: null };
@@ -81,6 +92,8 @@ module.exports = function registerPlannerNode(RED) {
                     description: planDescription,
                     available: Boolean(plan),
                     locked: Boolean(plan),
+                    partial: Boolean(plan && plan.partial),
+                    plannedFrom: plan ? plan.plannedFrom || plan.windowStart : null,
                     key,
                     timeZone,
                     selectedHours,
@@ -105,7 +118,7 @@ module.exports = function registerPlannerNode(RED) {
                     node.status({
                         fill: state.active ? 'green' : 'grey',
                         shape: state.active ? 'dot' : 'ring',
-                        text: state.active ? `active until ${state.activeUntil}` : state.nextStart ? `next ${state.nextStart}` : 'plan complete',
+                        text: `${plan.partial ? 'partial · ' : ''}${state.active ? `active until ${state.activeUntil}` : state.nextStart ? `next ${state.nextStart}` : 'plan complete'}`,
                     });
                 }
                 previous = state.active;
