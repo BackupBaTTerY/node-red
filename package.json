@@ -50,6 +50,7 @@
       "energypriceforecast-summary": "nodes/summary.js",
       "energypriceforecast-prices": "nodes/prices.js",
       "energypriceforecast-signal": "nodes/signal.js",
+      "energypriceforecast-tariff": "nodes/tariff.js",
       "energypriceforecast-planner": "nodes/planner.js"
     }
   },

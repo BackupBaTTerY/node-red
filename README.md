@@ -11,6 +11,7 @@ Published day-ahead prices are used where available. Forecast values extend the 
 | **EPF summary** | Current price and CO2, cheapest/greenest/combined windows, quality measurements and access diagnostics |
 | **EPF prices** | Full price series for charts, thresholds and custom scheduling |
 | **EPF signal** | Two-output decision node for window states, thresholds, combined score and data freshness |
+| **EPF tariff** | Your own contract price from markups, levies, VAT and time-of-use grid fees |
 | **EPF planner** | Locked N-of-X cheapest-hour plans and weekend EV-charging plans |
 
 The API key is optional and stored through Node-RED's credential system. It is never placed in `msg`, a URL or an exported flow.
@@ -45,6 +46,7 @@ Importable examples:
 - [`examples/basic-summary.json`](examples/basic-summary.json) — inspect the complete summary
 - [`examples/cheapest-window-control.json`](examples/cheapest-window-control.json) — route active and inactive cheapest-window states separately
 - [`examples/cheapest-hours-plan.json`](examples/cheapest-hours-plan.json) — select four individual cheap hours in each 24-hour block
+- [`examples/own-tariff-plan.json`](examples/own-tariff-plan.json) — plan with your own tariff and an evening grid-fee peak
 
 ## EPF summary
 
@@ -140,6 +142,32 @@ The complete price series is returned in `msg.payload.entries`. It supports:
 
 Hourly forecast values shown at 15-minute resolution are repeated across four slots and never interpolated. Every entry says whether it came from day-ahead data or a forecast and includes its native resolution.
 
+## EPF tariff
+
+Connect **EPF prices → EPF tariff → EPF planner** to plan with your own contract price instead of the market price:
+
+```text
+net price   = market price × (1 + percentage markup) + supplier markup + levies and taxes + grid fee
+final price = net price × (1 + VAT)
+```
+
+Enter the charges as **net amounts in hundredths of the currency per kWh**, as most bills show them: ct for EUR, p for GBP, øre or öre for NOK, DKK and SEK. The output stays in the unit of the series, for example `EUR/kWh`. All charges start at zero, so nothing is added until you enter your own values. Monthly base fees are not included because they do not depend on when you use electricity.
+
+**Time-of-use grid fees:** add periods with their own grid fee, for all days, Monday to Friday, or Saturday and Sunday. A period replaces the standard grid fee; the first matching period wins. A period may run past midnight, and the day selection then applies to the actual calendar day of each quarter hour. Times are local to the market, on quarter hours. Public holidays and seasonal fees are not handled automatically.
+
+Every entry keeps its original price in `market_value` and the grid fee used in `grid_fee`. For the current moment, the node sets:
+
+```javascript
+msg.energypriceforecast.currentPrice        // your final price, also used by EPF signal
+msg.energypriceforecast.currentPriceUnit
+msg.energypriceforecast.currentMarketPrice
+msg.energypriceforecast.currentGridFee
+```
+
+You can therefore also connect **EPF tariff → EPF signal** and use the price thresholds with your final price. Window rules need the summary and always refer to its own prices.
+
+The input must be market prices. A household-price estimate already contains charges and is rejected.
+
 ## EPF planner
 
 Connect **EPF prices → EPF planner** to select individual cheap clock hours:
@@ -180,7 +208,7 @@ Plans are stored in Node-RED context. Configure a persistent context store if lo
 
 **Market default** chooses the normal currency for the selected market. A different supported currency can be selected explicitly.
 
-The household-price option is an assumption-based estimate, not an exact bill. Germany requires a postal code. If an exact contract formula, time-of-use grid charge or other local billing rule is important, keep the market-price series and implement the formula explicitly in a Function node so its assumptions remain visible.
+The household-price option is an assumption-based estimate, not an exact bill. Germany requires a postal code. If an exact contract formula, time-of-use grid charge or other local billing rule is important, keep the market-price series and enter your charges in **EPF tariff**.
 
 ## API key and public access
 
@@ -214,14 +242,13 @@ For **EPF prices**, the additional overrides are `mode` (`mixed` or `forecast_on
 
 ## How this compares with Home Assistant and Homey
 
-The Node-RED package covers the shared forecast and automation core: current values, continuous best windows, combined score, quality diagnostics, full price series, threshold conditions, data-freshness checks, locked N-of-X and weekend plans, secure credentials and local-currency selection.
+The Node-RED package covers the shared forecast and automation core: current values, continuous best windows, combined score, quality diagnostics, full price series, threshold conditions, data-freshness checks, locked N-of-X and weekend plans, own tariffs with time-of-use grid fees, secure credentials and local-currency selection.
 
 It deliberately does not pretend to provide every platform-specific feature:
 
 - Home Assistant entities, recorder behaviour and Lovelace attributes belong in the HACS integration.
 - Homey capabilities and Flow cards belong in the Homey app.
 - Cleanest-individual-hour plans require a full CO2 series that the Node-RED endpoint does not yet expose.
-- Custom retail formulas and time-of-use grid charges remain explicit Function-node logic for now. The planner can already use the API's supported household-price estimates through **EPF prices**.
 
 ## Error handling
 
